@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>How Minecraft Mobs Find You</title>
+  <link rel="stylesheet" href="styles/how-it-works.css">
+</head>
+<body>
+  <div class="main">
+    <div class="hero">
+      <h1>How Minecraft Mobs Find You</h1>
+      <p class="lead">
+        A zombie in <em>Minecraft</em> cannot simply walk in a straight line through a world full of impassable terrain. This is why it needs to <strong>search</strong> for a route. There are different types of searching algorithms, and <em>Minecraft</em>'s mob navigation uses a system based on A* (A-star) alongside other game-specific rules. This simulation lets you watch a simplified A*-based model and see in real time how the zombie calculates its path.
+      </p>
+    </div>
+
+    <div class="sim-section">
+      <div class="section-heading">
+        <h2 id="sim-title">Zombie Pathfinding Simulation</h2>
+        <p>Pause the simulation, place obstacles, make Steve run around in circles (at least, pixelated circles), do <em>whatever</em> you want! Pay careful attention to how the route changes.</p>
+      </div>
+      <iframe src="simulator.html" title="Zombie Pathfinding Simulation"></iframe>
+      <div class="quick-controls">
+        <p><strong>Quick controls</strong></p>
+        <p>
+          <span><kbd>Left-click</kbd> Place blocks</span>
+          <span><kbd>Right-click</kbd> Break blocks</span>
+          <span><kbd>W A S D</kbd> or <kbd>Arrow keys</kbd> Move Steve</span>
+          <span><kbd>Space</kbd> Pause or resume</span>
+          <span><kbd>Step</kbd> Advance the zombie by one tile</span>
+        </p>
+      </div>
+    </div>
+
+    <div>
+      <h2 id="world-title">Step 1: Turn the world into a graph</h2>
+      <p>
+        The simulator represents the world as a <strong>grid</strong>. Each tile on it is called a <strong>node</strong>, and those nodes are connected by edges. If you map out these nodes and edges, it turns the map into a graph the algorithm can search.
+      </p>
+      <p>
+        Movement is one tile at a time in one of the four directions (no diagonals!). Walls block a tile. Grass, water, and fire are traversable <em>but</em> have different costs.
+      </p>
+      <div class="concept-row">
+        <div class="concept-card">
+          <span class="concept-icon">&#9638;</span>
+          <h3>Node</h3>
+          <p>A tile the zombie could occupy.</p>
+        </div>
+        <div class="concept-card">
+          <span class="concept-icon">&#9635;</span>
+          <h3>Obstacle</h3>
+          <p>A wall blocks a node, so the search cannot use it.</p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2 id="detection-title">Step 2: The zombie notices you</h2>
+      <p>
+        Detection happens <em>before</em> pathfinding. The dashed cyan circle is the player's <strong>14-tile detection radius</strong>. Outside it, the zombie "doesn't see you." Inside it, it can finally start planning its route.
+      </p>
+      <p class="note">
+        This check is separate from the actual pathfinding algorithm (A*): the detection radius uses straight-line distance, while the algorithm's heuristic uses Manhattan distance (Manhattan distance is the sum of the absolute differences between two points' coordinates, measuring distance along grid-like paths rather than in a straight line. I'm sure you can see where it got its name).
+      </p>
+    </div>
+
+    <div>
+      <h2 id="cost-title">What is Malus?</h2>
+      <p>
+        Each tile has a base movement cost of 1 (so moving across grass doesn't equal zero and glitch the whole system), plus it can add a <strong>malus</strong> (like a penalty which <em>increases</em> the score, and as you know, the algorithm picks the path with the lowest score). The malus amount depends on the tile being entered:
+      </p>
+      <div class="cost-table">
+        <div class="cost-row cost-head">
+          <span>Tile</span>
+          <span>Malus</span>
+          <span>Total step cost</span>
+          <span>Meaning</span>
+        </div>
+        <div class="cost-row">
+          <span><span class="swatch grass"></span><strong>Grass</strong></span>
+          <span>+0</span>
+          <span><strong>1</strong></span>
+          <span>Normal movement</span>
+        </div>
+        <div class="cost-row">
+          <span><span class="swatch water"></span><strong>Water</strong></span>
+          <span>+8</span>
+          <span><strong>9</strong></span>
+          <span>Expensive to cross</span>
+        </div>
+        <div class="cost-row">
+          <span><span class="swatch fire"></span><strong>Fire</strong></span>
+          <span>+16</span>
+          <span><strong>17</strong></span>
+          <span>Very expensive to cross</span>
+        </div>
+        <div class="cost-row">
+          <span><span class="swatch wall"></span><strong>Wall</strong></span>
+          <span>N/A</span>
+          <span><strong>Blocked</strong></span>
+          <span>Cannot be entered</span>
+        </div>
+      </div>
+      <p>
+        Of course, <em>Minecraft</em> has more blocks and slightly different values. In our case, these are the values for the simulation. As you can see, one water tile costs as much as nine grass steps. A detour can therefore be longer in tiles but cheaper overall.
+      </p>
+    </div>
+
+    <div>
+      <h2 id="open-closed-title">Open and Closed Nodes</h2>
+      <p>
+        In simple terms, <strong>Open nodes</strong> are nodes that the algorithm has <em>discovered</em> but hasn't <em>expanded</em> yet. Expanding a node means examining its neighboring nodes to see where the algorithm can search next. Once a node has been expanded, it moves into the <strong>Closed Set</strong>. The algorithm has already examined its neighbors and calculated the costs of reaching them. For example, imagine the algorithm has explored an area around the zombie. Those explored nodes are now closed nodes. However, the neighboring tiles it has discovered but hasn't explored yet are open nodes. Each open node has an f(n) score, which helps the algorithm decide which one to expand next. The algorithm always prioritizes the open node with the lowest f(n) score. It repeats this process until it finds Steve or runs out of nodes to explore.
+      </p>
+    </div>
+
+    <div>
+      <h2 id="formula-title">How does A* decide what to inspect next?</h2>
+      <p>
+        If a zombie is at a crossroads, and it could go either straight, left, or right, which direction should it expand next? Instead of blindly exploring every branch, A* discovers neighboring nodes, puts them in the Open set, and prioritizes which discovered node to expand next using two values:
+      </p>
+      <div class="definition-grid">
+        <div class="definition-card">
+          <div class="symbol">g(node)</div>
+          <h3>Cost so far</h3>
+          <p>This is the total cost it takes to go from the zombie to the selected tile. For example, one step onto grass adds 1, water adds 9, and fire adds 17 to g(node).</p>
+        </div>
+        <div class="definition-card">
+          <div class="symbol">h(node)</div>
+          <h3>Estimated cost remaining (this is called a Heuristic)</h3>
+          <p>This is an estimate of the remaining cost from the <em>selected tile</em> to Steve, ignoring all walls and obstacles in the way. Here, it uses Manhattan distance (the zigzag line).</p>
+        </div>
+      </div>
+      <div class="formula-panel">
+        <p class="formula-label">Standard A* Formula (where f(n) is the node's total priority score)</p>
+        <p class="formula">f(n) = g(n) + h(n)</p>
+        <p class="formula-label weighted-label">The Weighted Version used in this simulator</p>
+        <p class="formula">f(n) = g(n) + 1.5 &times; h(n)</p>
+        <p class="formula-explainer">Makes sense, right? Multiplying h(n) by 1.5 makes the estimated remaining distance contribute 50% more to the score than it would with a weight of 1—though if g(n) is already huge, the cost so far can still dominate the final score.</p>
+      </div>
+      <h3>How does Manhattan Distance work?</h3>
+      <p>
+        The heuristic in this simulator is <strong>Manhattan distance</strong>. It adds the horizontal and vertical gaps between two tiles using this formula:
+      </p>
+      <p class="equation-inline">h(n) = |x<sub>goal</sub> &minus; x<sub>n</sub>| + |y<sub>goal</sub> &minus; y<sub>n</sub>|</p>
+      <p>
+        If the player is 5 tiles right and 3 tiles up, h = 5 + 3 = <strong>8 moves</strong>. Walls can make the real route longer.
+      </p>
+      <p>You just learned something! A <strong>heuristic</strong> is an informed estimate that guides the search.</p>
+
+      <div class="score-lab">
+        <div class="score-lab-heading">
+          <h3 id="score-lab-title">Which node would the search inspect first?</h3>
+          <p>Change the example values and watch the priority scores update.</p>
+        </div>
+        <div class="score-controls">
+          <label class="range-control">
+            <span>Heuristic weight <strong id="weightValue">1.5&times;</strong></span>
+            <input id="weightSlider" type="range" min="0.5" max="2.5" step="0.1" value="1.5">
+          </label>
+          <div class="candidate-grid">
+            <div class="candidate-card" id="candidateA">
+              <h4>Candidate A</h4>
+              <label>Cost so far, g <strong id="gAValue">5</strong><input id="gA" type="range" min="0" max="20" step="1" value="5"></label>
+              <label>Estimated remaining, h <strong id="hAValue">7</strong><input id="hA" type="range" min="0" max="20" step="1" value="7"></label>
+              <p class="candidate-score">Cost = <strong id="fA">15.5</strong></p>
+            </div>
+            <div class="candidate-card is-winner" id="candidateB">
+              <h4>Candidate B</h4>
+              <label>Cost so far, g <strong id="gBValue">8</strong><input id="gB" type="range" min="0" max="20" step="1" value="8"></label>
+              <label>Estimated remaining, h <strong id="hBValue">4</strong><input id="hB" type="range" min="0" max="20" step="1" value="4"></label>
+              <p class="candidate-score">Cost = <strong id="fB">14.0</strong></p>
+            </div>
+          </div>
+        </div>
+        <p class="winner" id="winner">Candidate B has the lower score (14.0 vs. 15.5), so it would be inspected first.</p>
+        <p class="note">A low f-score does not mean the node is physically closest. It means its combination of past cost and estimated remaining cost is currently the most promising.</p>
+      </div>
+    </div>
+
+    <div>
+      <h2 id="weight-title">The 1.5 multiplier changes the search's priorities... let's see how!</h2>
+      <p>
+        Standard A* uses <strong>f = g + h</strong>. This simulator uses <strong>f = g + 1.5h</strong>, giving estimated distance more influence. A node that <em>looks closer</em> to the player can win priority, even if reaching it has cost more so far.
+      </p>
+      <p>
+        This makes the search more goal-directed, but the multiplied estimate can <u>overestimate</u> what remains. The route is therefore <strong><em>not guaranteed</em> to be the cheapest</strong>. Weighted A* trades some optimality guarantees for a stronger push toward the goal.
+      </p>
+      <div class="comparison-grid">
+        <div>
+          <h3>Weight = 1</h3>
+          <p>Balances both values. Because movement is four-directional and every traversable step costs at least 1, Manhattan distance never overestimates the remaining cost—so standard A* is guaranteed to find a lowest-cost route.</p>
+        </div>
+        <div>
+          <h3>Weight = 1.5</h3>
+          <p>Pulls the search toward the player more strongly, but can sacrifice the cheapest route.</p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h2 id="loop-title">What happens inside one search?</h2>
+      <p>To sum it up...</p>
+      <ol class="steps">
+        <li><strong>Initialize:</strong> Put the zombie's tile in <em>Open</em> with a cost so far of zero.</li>
+        <li><strong>Choose and expand:</strong> Select the Open node with the lowest f-score and move it into <em>Closed</em>.</li>
+        <li><strong>Check the goal:</strong> If this is Steve's tile, the search is done. Otherwise, inspect its four (or fewer) neighbors.</li>
+        <li><strong>Reject invalid moves:</strong> Ignore out-of-bounds tiles, walls, and nodes already in Closed.</li>
+        <li><strong>Update promising routes:</strong> Calculate <em>base step cost (1) + malus</em>. If it is a new or cheaper route to that neighbor, update its g-score (cost so far), f-score (total priority score), and parent (the previous node in the currently known best route, which the algorithm traces back to rebuild the final path).</li>
+        <li><strong>Repeat or rebuild:</strong> Continue until the player is reached or Open is empty!</li>
+      </ol>
+    </div>
+
+    <div>
+      <h2 id="colors-title">Now that you know this, go back to the map!</h2>
+      <div class="legend-list">
+        <div>
+          <span class="legend-swatch open"></span>
+          <p><strong>Blue &middot; Open</strong><br>Discovered nodes waiting to be inspected.</p>
+        </div>
+        <div>
+          <span class="legend-swatch closed"></span>
+          <p><strong>Yellow &middot; Closed</strong><br>Nodes the search has already expanded.</p>
+        </div>
+        <div>
+          <span class="legend-swatch path"></span>
+          <p><strong>Green line &middot; Path</strong><br>The selected route from the zombie to the player.</p>
+        </div>
+        <div>
+          <span class="legend-swatch stuck"></span>
+          <p><strong>? (On top of zombie) &middot; No route</strong><br>The search could not find a way to the player.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="scripts/script_index.js"></script>
+</body>
+</html>
